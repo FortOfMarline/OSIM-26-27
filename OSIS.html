@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSIS System</title>
+
+<style>
+body{
+    font-family: Arial;
+    background: linear-gradient(135deg,#1a2a44,#3a5ba0);
+    margin:0;
+    color:#333;
+}
+.container{
+    max-width:700px;
+    margin:30px auto;
+    background:#fff;
+    padding:25px;
+    border-radius:12px;
+}
+h1{text-align:center;color:#1a2a44;}
+input,textarea,select{
+    width:100%;padding:10px;margin-top:6px;border-radius:6px;border:1px solid #ccc;
+}
+button{
+    margin-top:15px;width:100%;padding:12px;border:none;border-radius:8px;
+    background:#1a2a44;color:#fff;cursor:pointer;
+}
+.success{display:none;color:green;text-align:center;margin-top:10px;}
+.admin{display:none;margin-top:30px;}
+.card{
+    border:1px solid #ddd;padding:10px;margin-top:10px;border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>Pendaftaran OSIS</h1>
+
+<form id="form">
+
+<label>Nama</label>
+<input name="nama" required>
+
+<label>Kelas</label>
+<input name="kelas" required>
+
+<label>No HP</label>
+<input name="hp" required>
+
+<label>Motivasi (pilih)</label>
+<input type="checkbox" value="kepemimpinan"> Kepemimpinan<br>
+<input type="checkbox" value="kontribusi"> Kontribusi<br>
+<input type="checkbox" value="pengalaman"> Pengalaman<br>
+<input type="checkbox" value="disiplin"> Disiplin<br>
+
+<textarea id="alasan" name="alasan" required></textarea>
+
+<label>Divisi</label>
+<select name="divisi">
+<option>Ketua/Wakil</option>
+<option>Sekretaris</option>
+<option>Bendahara</option>
+<option>Humas</option>
+<option>Acara</option>
+</select>
+
+<button type="submit">Kirim</button>
+<div class="success" id="msg">✅ Terkirim</div>
+</form>
+
+<button onclick="toggleAdmin()">🔐 Admin Panel</button>
+
+<div class="admin" id="admin">
+<h2>Dashboard Pendaftar</h2>
+<div id="list"></div>
+<button onclick="exportCSV()">Export CSV</button>
+</div>
+
+</div>
+
+<script>
+const form = document.getElementById("form");
+const msg = document.getElementById("msg");
+const alasan = document.getElementById("alasan");
+const checkboxes = document.querySelectorAll("input[type=checkbox]");
+let dataList = JSON.parse(localStorage.getItem("osisData")) || [];
+
+// AUTO PARAGRAF
+checkboxes.forEach(cb=>{
+    cb.addEventListener("change",()=>{
+        let selected=[];
+        checkboxes.forEach(c=>{if(c.checked) selected.push(c.value);});
+        if(selected.length>0){
+            alasan.value = "Saya ingin mengembangkan " + selected.join(", ") +
+            ". Dengan bergabung dalam OSIS, saya siap berkontribusi bagi sekolah.";
+        } else alasan.value="";
+    });
+});
+
+// SCORING SYSTEM
+function calculateScore(data){
+    let score = 0;
+
+    if(data.alasan.length > 50) score += 30;
+    if(data.alasan.includes("kepemimpinan")) score += 20;
+    if(data.alasan.includes("kontribusi")) score += 20;
+    if(data.divisi === "Ketua/Wakil") score += 30;
+
+    return score;
+}
+
+// SUBMIT
+form.addEventListener("submit", e=>{
+    e.preventDefault();
+
+    let formData = new FormData(form);
+    let obj = Object.fromEntries(formData.entries());
+
+    obj.score = calculateScore(obj);
+
+    dataList.push(obj);
+    localStorage.setItem("osisData", JSON.stringify(dataList));
+
+    msg.style.display="block";
+    form.reset();
+});
+
+// ADMIN PANEL
+function toggleAdmin(){
+    let pass = prompt("Masukkan password admin:");
+    if(pass === "osis123"){
+        document.getElementById("admin").style.display="block";
+        render();
+    }
+}
+
+// RENDER DATA
+function render(){
+    const list = document.getElementById("list");
+    list.innerHTML="";
+
+    dataList.sort((a,b)=>b.score-a.score);
+
+    dataList.forEach(d=>{
+        list.innerHTML += `
+        <div class="card">
+        <b>${d.nama}</b> (${d.kelas})<br>
+        Skor: ${d.score}<br>
+        Divisi: ${d.divisi}<br>
+        </div>`;
+    });
+}
+
+// EXPORT CSV
+function exportCSV(){
+    let csv = "Nama,Kelas,HP,Divisi,Skor\n";
+    dataList.forEach(d=>{
+        csv += `${d.nama},${d.kelas},${d.hp},${d.divisi},${d.score}\n`;
+    });
+
+    let blob = new Blob([csv], {type: 'text/csv'});
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "osis.csv";
+    a.click();
+}
+</script>
+
+</body>
+</html>
